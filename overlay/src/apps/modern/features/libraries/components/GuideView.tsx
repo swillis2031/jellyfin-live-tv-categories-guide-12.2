@@ -207,7 +207,9 @@ const GuideView: FC = () => {
     const [ hoveredChannel, setHoveredChannel ] = useState<any | null>(null);
 
     const [ channelMetaList, setChannelMetaList ] = useState<ChannelMeta[]>([]);
-    const [ airingByChannelId, setAiringByChannelId ] = useState>(() => new Map());
+    const [ airingByChannelId, setAiringByChannelId ] = useState(
+        (): Map<string, AiringProgram> => new Map()
+    );
     const [ programsLoaded, setProgramsLoaded ] = useState(false);
 
     // Watch Jellyfin's parent theme so Auto mode updates live on theme changes.
