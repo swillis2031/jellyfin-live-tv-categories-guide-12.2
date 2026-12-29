@@ -41,6 +41,15 @@ jobs:
         with:
           dotnet-version: '10.0.x'
 
+      - name: Pin .NET 10 SDK selection
+        shell: bash
+        run: |
+          set -euo pipefail
+          sdk_version="$(dotnet --list-sdks | awk '$1 ~ /^10\./ { version = $1 } END { print version }')"
+          test -n "$sdk_version"
+          printf '{"sdk":{"version":"%s","rollForward":"latestPatch"}}\n' "$sdk_version" > global.json
+          test "$(dotnet --version)" = "$sdk_version"
+
       - name: Set up Node 24
         uses: actions/setup-node@v4
         with:
