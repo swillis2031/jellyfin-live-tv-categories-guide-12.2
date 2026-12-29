@@ -1,46 +1,27 @@
 /*
- * Modern Guide styling for the temporary Live TV Categories build.
+ * Broadcast Command — Cyber Stadium EPG Guide Styling
  * Scoped to .modernCategoryGuide so the rest of Jellyfin is untouched.
  */
 
 .tvguide.modernCategoryGuide {
-    /*
-     * Fixed pixel row geometry is deliberate.
-     *
-     * ElegantFin / NeutralFin / NetFin alter typography, spacing and some
-     * guide-cell dimensions. Jellyfin renders the fixed channel column and
-     * programme grid as separate stacks, so even a tiny theme-specific height
-     * difference accumulates into visible row drift.
-     *
-     * Keep both stacks on one explicit theme-independent row metric.
-     */
     --modern-guide-row-height: 72px;
-    --modern-guide-radius: 0.72em;
-    --modern-guide-surface: color-mix(
-        in srgb,
-        var(--jf-palette-background-paper, #20282c) 92%,
-        var(--jf-palette-primary-main, #00a4dc) 8%
-    );
-    --modern-guide-surface-hover: color-mix(
-        in srgb,
-        var(--jf-palette-background-paper, #20282c) 84%,
-        var(--jf-palette-primary-main, #00a4dc) 16%
-    );
-    --modern-guide-border: color-mix(
-        in srgb,
-        var(--jf-palette-text-primary, #fff) 12%,
-        transparent
-    );
-    --modern-guide-shadow: 0 0.18em 0.55em rgba(0, 0, 0, 0.2);
-    --modern-guide-shadow-hover: 0 0.42em 1.15em rgba(0, 0, 0, 0.34);
+    --modern-guide-radius: 10px;
+    --modern-guide-bg: #060a10;
+    --modern-guide-surface: #0b111a;
+    --modern-guide-card: #101926;
+    --modern-guide-card-hover: #162436;
+    --modern-guide-accent: #00e5ff;
+    --modern-guide-border: rgba(0, 229, 255, 0.14);
+    --modern-guide-border-strong: rgba(0, 229, 255, 0.42);
+    --modern-guide-shadow: 0 4px 14px rgba(0, 0, 0, 0.32);
+    --modern-guide-shadow-hover: 0 8px 22px rgba(0, 0, 0, 0.46);
+
+    background: var(--modern-guide-bg) !important;
+    padding-bottom: 66px !important;
+    box-sizing: border-box;
 }
 
-/* Theme-independent Guide row geometry.
- *
- * These selectors intentionally use !important for geometry only.  Third-party
- * skins can still colour the rest of Jellyfin, but they cannot make the fixed
- * channel stack and programme stack use different row heights/margins.
- */
+/* Theme-independent Guide row geometry (prevents row drift across skins). */
 .tvguide.modernCategoryGuide .channelPrograms,
 .tvguide.modernCategoryGuide .guide-channelHeaderCell {
     height: var(--modern-guide-row-height) !important;
@@ -68,97 +49,61 @@
     position: relative !important;
     margin-left: 0 !important;
     margin-right: 0 !important;
-
     border: 0 !important;
     border-radius: 0 !important;
     background: transparent !important;
     box-shadow: none !important;
-
     overflow: visible !important;
     contain: layout style;
     isolation: isolate;
 }
 
-/* The visual channel card sits INSIDE the fixed 72px row.  It cannot affect
- * layout, regardless of theme.
- */
 .tvguide.modernCategoryGuide .guide-channelHeaderCell::before {
     content: '';
     position: absolute;
-    inset: 4px 5px 4px 0;
+    inset: 4px 6px 4px 4px;
     z-index: 0;
     pointer-events: none;
-
     border: 1px solid var(--modern-guide-border);
     border-radius: var(--modern-guide-radius);
-    background: linear-gradient(
-        145deg,
-        color-mix(in srgb, var(--modern-guide-surface) 88%, transparent),
-        color-mix(
-            in srgb,
-            var(--jf-palette-primary-main, #00a4dc) 8%,
-            var(--modern-guide-surface)
-        )
-    );
-    box-shadow:
-        var(--modern-guide-shadow),
-        inset 0 1px 0 rgba(255, 255, 255, 0.055);
-
-    backdrop-filter: blur(10px) saturate(1.08);
-    -webkit-backdrop-filter: blur(10px) saturate(1.08);
-
-    transition:
-        border-color 150ms ease,
-        box-shadow 150ms ease,
-        transform 150ms ease;
+    background: linear-gradient(145deg, var(--modern-guide-card) 0%, var(--modern-guide-surface) 100%);
+    box-shadow: var(--modern-guide-shadow);
+    transition: border-color 140ms ease, box-shadow 140ms ease;
 }
 
-/* Do NOT change child positioning here.  In particular guideChannelImage is
- * absolutely positioned by Jellyfin.  Earlier builds forced every child to
- * position:relative, which could make channel logos disappear.
- */
 .tvguide.modernCategoryGuide .guide-channelHeaderCell > * {
     z-index: 1;
 }
 
 .tvguide.modernCategoryGuide .guide-channelHeaderCell:hover::before,
 .tvguide.modernCategoryGuide .guide-channelHeaderCell:focus-within::before {
-    border-color: color-mix(
-        in srgb,
-        var(--jf-palette-primary-main, #00a4dc) 42%,
-        var(--modern-guide-border)
-    );
+    border-color: var(--modern-guide-accent);
     box-shadow: var(--modern-guide-shadow-hover);
-    transform: translateY(-1px);
 }
 
-/* Keep the number, but make the logo the visual focus like the HA card. */
 .tvguide.modernCategoryGuide .guideChannelNumber {
     position: relative;
     z-index: 3;
-    max-width: 27%;
-    padding-left: 11px;
-    font-size: 0.92em;
-    font-weight: 650;
-    opacity: 0.78;
+    max-width: 28%;
+    padding-left: 12px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 0.88em;
+    font-weight: 700;
+    color: var(--modern-guide-accent);
+    opacity: 0.9;
 }
 
 .tvguide.modernCategoryGuide .guideChannelImage {
-    /*
-     * Jellyfin sets the actual logo URL as background-image.  We leave that
-     * value untouched and only lock the presentation/positioning so skins
-     * cannot hide or relocate it.
-     */
     position: absolute !important;
     display: block !important;
     visibility: visible !important;
     opacity: 1 !important;
 
     left: auto !important;
-    right: 6px !important;
-    top: 7px !important;
-    bottom: 7px !important;
-    width: 68% !important;
+    right: 10px !important;
+    top: 8px !important;
+    bottom: 8px !important;
+    width: 66% !important;
     height: auto !important;
 
     z-index: 2 !important;
@@ -169,228 +114,170 @@
     background-size: contain !important;
 
     filter:
-        saturate(1.18)
-        contrast(1.08)
-        brightness(1.06)
-        drop-shadow(0 1px 2px rgba(0, 0, 0, 0.26)) !important;
+        saturate(1.15)
+        contrast(1.06)
+        brightness(1.05)
+        drop-shadow(0 1px 3px rgba(0, 0, 0, 0.38)) !important;
 }
 
-.tvguide.modernCategoryGuide .guideChannelName {
-    font-weight: 650;
-}
-
-/* Modern programme "cards". */
+/* Cyber Stadium programme cells */
 .tvguide.modernCategoryGuide .programCell {
     top: 4px !important;
     bottom: 4px !important;
     border: 1px solid var(--modern-guide-border);
+    border-left: 3px solid rgba(0, 229, 255, 0.35);
     border-radius: var(--modern-guide-radius);
-    background: linear-gradient(
-        145deg,
-        color-mix(in srgb, var(--modern-guide-surface) 94%, transparent),
-        color-mix(in srgb, var(--jf-palette-primary-main, #00a4dc) 4%, var(--modern-guide-surface))
-    );
-    box-shadow:
-        var(--modern-guide-shadow),
-        inset 0 1px 0 rgba(255, 255, 255, 0.045);
+    background: var(--modern-guide-card);
+    box-shadow: var(--modern-guide-shadow);
     padding: 0 !important;
     contain: layout style;
     overflow: hidden;
-    transform-origin: center;
-    transition:
-        background-color 150ms ease,
-        border-color 150ms ease,
-        box-shadow 150ms ease,
-        transform 140ms ease,
-        filter 150ms ease;
+    transition: background-color 140ms ease, border-color 140ms ease, box-shadow 140ms ease, transform 120ms ease;
 }
 
-/* The native current-program class becomes a clear but restrained highlight. */
+/* Sport/Genre colour-coded left borders */
+.tvguide.modernCategoryGuide .programCell[data-guide-sport='football'] {
+    border-left-color: #00e676 !important;
+}
+
+.tvguide.modernCategoryGuide .programCell[data-guide-sport='darts'] {
+    border-left-color: #ffb300 !important;
+}
+
+.tvguide.modernCategoryGuide .programCell[data-guide-sport='combat'] {
+    border-left-color: #ff3d71 !important;
+}
+
+.tvguide.modernCategoryGuide .programCell[data-guide-sport='ussports'] {
+    border-left-color: #00e5ff !important;
+}
+
+.tvguide.modernCategoryGuide .programCell[data-guide-sport='cricket'] {
+    border-left-color: #a855f7 !important;
+}
+
+/* Currently airing programme highlight */
 .tvguide.modernCategoryGuide .programCell-active {
-    background: color-mix(
-        in srgb,
-        var(--jf-palette-background-paper, #20282c) 76%,
-        var(--jf-palette-primary-main, #00a4dc) 24%
-    ) !important;
-    border-color: color-mix(
-        in srgb,
-        var(--jf-palette-primary-main, #00a4dc) 58%,
-        transparent
-    ) !important;
-    box-shadow:
-        inset 0.22em 0 0 var(--jf-palette-primary-main, #00a4dc),
-        0 0.3em 0.9em rgba(0, 0, 0, 0.28);
+    background: linear-gradient(135deg, rgba(0, 229, 255, 0.16) 0%, #111e2e 100%) !important;
+    border-color: var(--modern-guide-border-strong) !important;
+    box-shadow: 0 4px 18px rgba(0, 229, 255, 0.12);
 }
 
 .layout-desktop .tvguide.modernCategoryGuide .programCell:hover {
-    background: var(--modern-guide-surface-hover);
-    border-color: color-mix(
-        in srgb,
-        var(--jf-palette-primary-main, #00a4dc) 45%,
-        var(--modern-guide-border)
-    );
+    background: var(--modern-guide-card-hover);
+    border-color: var(--modern-guide-accent);
     box-shadow: var(--modern-guide-shadow-hover);
-    /* Keep the "bounce" without horizontal scaling, which can overlap the
-     * previous/next programme's rounded border.
-     */
-    transform: translateY(-2px);
+    transform: translateY(-1px);
     z-index: 40;
 }
 
 .tvguide.modernCategoryGuide .programCell:focus-visible {
-    box-shadow:
-        0 0 0 0.16em var(--jf-palette-primary-main, #00a4dc),
-        var(--modern-guide-shadow-hover);
-    transform: translateY(-2px);
+    box-shadow: 0 0 0 2px var(--modern-guide-accent), var(--modern-guide-shadow-hover);
     z-index: 41;
 }
 
 .tvguide.modernCategoryGuide .guideProgramName {
-    padding: 0.62em 0.78em;
+    padding: 0.58em 0.78em;
 }
 
 .tvguide.modernCategoryGuide .guideProgramNameText {
-    font-weight: 520;
+    font-weight: 600;
+    color: #eef4fb;
     line-height: 1.22;
 }
 
 .tvguide.modernCategoryGuide .guideProgramSecondaryInfo {
-    margin-top: 0.22em;
-    opacity: 0.76;
-    font-size: 0.9em;
+    margin-top: 0.2em;
+    color: #8da4be;
+    font-size: 0.88em;
 }
 
-/* Round/soften the date controls and timeline to match the cards. */
+/* Date pills & timeline header */
 .tvguide.modernCategoryGuide .guide-date-tab-button {
     border-radius: 999px !important;
-    padding: 0.4em 0.8em !important;
-    transition:
-        background-color 150ms ease,
-        color 150ms ease,
-        transform 140ms ease;
-}
-
-.tvguide.modernCategoryGuide .guide-date-tab-button:hover {
-    background: color-mix(
-        in srgb,
-        var(--jf-palette-primary-main, #00a4dc) 12%,
-        transparent
-    );
-    transform: translateY(-1px);
+    padding: 0.36em 0.82em !important;
+    border: 1px solid transparent;
+    transition: background-color 140ms ease, border-color 140ms ease;
 }
 
 .tvguide.modernCategoryGuide .guide-date-tab-button.emby-tab-button-active {
-    background: color-mix(
-        in srgb,
-        var(--jf-palette-primary-main, #00a4dc) 20%,
-        transparent
-    );
-}
-
-.tvguide.modernCategoryGuide .guide-headerTimeslots {
-    border-radius: var(--modern-guide-radius);
+    background: rgba(0, 229, 255, 0.16) !important;
+    border-color: var(--modern-guide-border-strong);
+    color: var(--modern-guide-accent) !important;
 }
 
 .tvguide.modernCategoryGuide .timeslotHeader {
-    font-weight: 650;
-    opacity: 0.86;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-weight: 700;
+    color: #8da4be;
 }
 
-/* Fixed tooltip: modelled on the user's HA EPG card, but theme-aware. */
-.modernGuideTooltip {
+/* Docked Bottom Inspector Bar (replaces floating overlapping tooltip) */
+.modernGuideTooltip.modernGuideInspector {
     position: fixed;
-    z-index: 6000;
-    width: min(27rem, calc(100vw - 1.5rem));
-    max-width: 27rem;
+    left: 250px;
+    right: 0;
+    bottom: 0;
+    z-index: 5000;
+    height: 64px;
     box-sizing: border-box;
-    padding: 0.95rem 1.05rem 0.9rem;
-    border: 1px solid rgba(255, 255, 255, 0.16);
-    border-radius: 1rem;
-    background:
-        linear-gradient(
-            145deg,
-            rgba(35, 43, 52, 0.88) 0%,
-            rgba(22, 27, 34, 0.82) 58%,
-            rgba(16, 21, 27, 0.90) 100%
-        );
-    color: #f5f7f8;
-    box-shadow:
-        0 1.05rem 2.6rem rgba(0, 0, 0, 0.44),
-        inset 0 1px 0 rgba(255, 255, 255, 0.10);
+    padding: 8px 18px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    background: rgba(11, 17, 26, 0.96);
+    border-top: 1px solid rgba(0, 229, 255, 0.35);
+    color: #eef4fb;
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
     pointer-events: none;
-    opacity: 0;
-    transform: translateY(6px) scale(0.985);
-    transition:
-        opacity 110ms ease,
-        transform 120ms ease;
-    backdrop-filter: blur(20px) saturate(1.25);
-    -webkit-backdrop-filter: blur(20px) saturate(1.25);
-    overflow: hidden;
 }
 
-.modernGuideTooltip::before {
-    content: '';
-    position: absolute;
-    inset: 0 auto 0 0;
-    width: 0.22rem;
-    background: linear-gradient(
-        180deg,
-        var(--jf-palette-primary-main, #00a4dc),
-        rgba(112, 78, 220, 0.88)
-    );
-    opacity: 0.9;
+.bcRail.is-collapsed ~ .bcMain .modernGuideTooltip.modernGuideInspector {
+    left: 58px;
 }
 
-.modernGuideTooltip.show {
-    opacity: 1;
-    transform: translateY(0) scale(1);
+.modernGuideTooltip-meta {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
 }
 
 .modernGuideTooltip-title {
-    font-weight: 760;
-    font-size: 1rem;
-    line-height: 1.25;
-    letter-spacing: 0.005em;
-}
-
-.modernGuideTooltip-overview {
-    margin-top: 0.45rem;
-    font-size: 0.86rem;
-    line-height: 1.42;
-    color: rgba(245, 247, 248, 0.86);
-    white-space: normal;
+    font-weight: 750;
+    font-size: 0.9rem;
+    color: #eef4fb;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
 }
 
 .modernGuideTooltip-time {
-    margin-top: 0.48rem;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 0.76rem;
+    font-weight: 700;
+    color: #00e5ff;
+    white-space: nowrap;
+    flex-shrink: 0;
+}
+
+.modernGuideTooltip-overview {
+    margin-top: 2px;
     font-size: 0.78rem;
-    font-weight: 650;
-    color: rgba(245, 247, 248, 0.66);
+    color: #8da4be;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
 }
 
-@media (prefers-reduced-motion: reduce) {
-    .tvguide.modernCategoryGuide .programCell,
-    .tvguide.modernCategoryGuide .guide-channelHeaderCell,
-    .tvguide.modernCategoryGuide .guide-date-tab-button,
-    .modernGuideTooltip {
-        transition: none !important;
-    }
-
-    .layout-desktop .tvguide.modernCategoryGuide .programCell:hover,
-    .tvguide.modernCategoryGuide .programCell:focus-visible,
-    .tvguide.modernCategoryGuide .guide-channelHeaderCell:hover,
-    .tvguide.modernCategoryGuide .guide-channelHeaderCell:focus-visible {
-        transform: none;
+@media (max-width: 768px) {
+    .modernGuideTooltip.modernGuideInspector {
+        left: 0;
     }
 }
 
-
-/* -----------------------------------------------------------------
- * Skin/theme compatibility guard
- * -----------------------------------------------------------------
- * Keep third-party skins away from Guide row geometry.  Deliberately scoped
- * to this plugin's .modernCategoryGuide only.
- */
+/* Skin/theme compatibility guards */
 html .tvguide.modernCategoryGuide .guide-channelHeaderCell,
 html .tvguide.modernCategoryGuide .channelPrograms {
     height: var(--modern-guide-row-height) !important;
@@ -407,11 +294,6 @@ html .tvguide.modernCategoryGuide .guideChannelImage {
     visibility: visible !important;
     opacity: 1 !important;
 }
-/* ============================================================
- * THEME-SAFE GUIDE SCROLLBARS
- * Keep scrollbars available inside our custom Guide only.
- * Do not change their visual theme.
- * ============================================================ */
 
 html .tvguide.modernCategoryGuide,
 html .tvguide.modernCategoryGuide * {
@@ -425,7 +307,6 @@ html .tvguide.modernCategoryGuide .emby-scroller {
     overflow: auto !important;
 }
 
-/* Chromium / Edge / WebKit */
 html .tvguide.modernCategoryGuide .guideScroller::-webkit-scrollbar,
 html .tvguide.modernCategoryGuide .programGrid::-webkit-scrollbar,
 html .tvguide.modernCategoryGuide .emby-scroller::-webkit-scrollbar {

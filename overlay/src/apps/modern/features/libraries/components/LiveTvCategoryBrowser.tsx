@@ -1,23 +1,22 @@
 import type { SvgIconComponent } from '@mui/icons-material';
 import Apps from '@mui/icons-material/Apps';
 import Article from '@mui/icons-material/Article';
+import ChevronLeft from '@mui/icons-material/ChevronLeft';
 import ChevronRight from '@mui/icons-material/ChevronRight';
 import ChildCare from '@mui/icons-material/ChildCare';
 import ExpandMore from '@mui/icons-material/ExpandMore';
 import LiveTv from '@mui/icons-material/LiveTv';
-import Movie from '@mui/icons-material/Movie';
 import MoreHoriz from '@mui/icons-material/MoreHoriz';
+import Movie from '@mui/icons-material/Movie';
 import MusicNote from '@mui/icons-material/MusicNote';
-import SportsIcon from '@mui/icons-material/Sports';
-import SportsSoccer from '@mui/icons-material/SportsSoccer';
 import ScoreboardIcon from '@mui/icons-material/Scoreboard';
-import SportsScoreIcon from '@mui/icons-material/SportsScore';
-import SportsRugbyIcon from '@mui/icons-material/SportsRugby';
-import SportsMotorsportsIcon from '@mui/icons-material/SportsMotorsports';
+import Search from '@mui/icons-material/Search';
+import SportsIcon from '@mui/icons-material/Sports';
 import SportsFootballIcon from '@mui/icons-material/SportsFootball';
 import SportsMmaIcon from '@mui/icons-material/SportsMma';
-import LocalActivityIcon from '@mui/icons-material/LocalActivity';
-import TheaterComedyIcon from '@mui/icons-material/TheaterComedy';
+import SportsMotorsportsIcon from '@mui/icons-material/SportsMotorsports';
+import SportsScoreIcon from '@mui/icons-material/SportsScore';
+import SportsSoccer from '@mui/icons-material/SportsSoccer';
 import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
 import ButtonBase from '@mui/material/ButtonBase';
@@ -26,7 +25,7 @@ import Typography from '@mui/material/Typography';
 import React, { type FC, useCallback, useMemo, useState } from 'react';
 
 import globalize from 'lib/globalize';
-import liveTvCategoryGroupConfig from '../utils/liveTvCategoryGroups.generated';
+import liveTvCategoryGroupConfig, { type LiveTvDefaultViewMode } from '../utils/liveTvCategoryGroups.generated';
 import { getLiveTvCategoryLabel } from '../utils/liveTvCategoryLabel';
 
 import './liveTvCategoryBrowser.scss';
@@ -37,7 +36,7 @@ export interface LiveTvBrowserCategory {
     channelCount: number | null;
 }
 
-interface LiveTvCategoryBrowserProps {
+export interface LiveTvCategoryBrowserProps {
     heading: string;
     subheading: string;
     categories: LiveTvBrowserCategory[];
@@ -48,40 +47,48 @@ interface LiveTvCategoryBrowserProps {
     loadError?: boolean;
 }
 
+export interface BroadcastCommandRailProps {
+    categories: LiveTvBrowserCategory[];
+    allChannels: LiveTvBrowserCategory;
+    selectedCategoryId: string;
+    onSelectAllChannels: () => void;
+    onSelectCategory: (categoryId: string) => void;
+    storageKey: string;
+    collapsed: boolean;
+    onToggleCollapse: () => void;
+}
+
 interface ResolvedGroup {
     name: string;
     icon: string;
+    defaultView: LiveTvDefaultViewMode;
     categories: LiveTvBrowserCategory[];
     channelCount: number;
 }
 
 const normalise = (value: string) => value.trim().toLocaleLowerCase();
 
-const getCategoryIcon = (category: LiveTvBrowserCategory): SvgIconComponent => {
+export const getDefaultViewForCategory = (categoryName?: string | null): LiveTvDefaultViewMode => {
+    if (!categoryName) return 'epg';
+    const target = normalise(categoryName);
+
+    for (const group of liveTvCategoryGroupConfig.groups) {
+        if (group.categories.some(name => normalise(name) === target)) {
+            return group.defaultView ?? 'epg';
+        }
+    }
+
+    return 'epg';
+};
+
+export const getCategoryIcon = (category: LiveTvBrowserCategory): SvgIconComponent => {
     const name = category.name.toUpperCase();
 
-    if (/F1|MOTOGP/.test(name)) {
-        return SportsMotorsportsIcon;
-    }
-    if (/FIFA/.test(name)) {
-        return SportsSoccer;
-    }
-    if (/NFL/.test(name)) {
-        return SportsFootballIcon;
-    }
-    if (/MMA|UFC|Boxing/.test(name)) {
-        return SportsMmaIcon;
-    }
-    if (/NFL/.test(name)) {
-        return SportsFootballIcon;
-    }
-    if (/NFL/.test(name)) {
-        return SportsFootballIcon;
-    }
-    if (/KIDS|CHILD|FAMILY|FAMIL|ENFANT|COCUK|FEMIJET/.test(name)) {
-        return ChildCare;
-    }
-
+    if (/F1|MOTOGP|RACING/.test(name)) return SportsMotorsportsIcon;
+    if (/PREMIER|FOOTBALL|EPL|FIFA|SOCCER/.test(name)) return SportsSoccer;
+    if (/NFL|NBA|NHL/.test(name)) return SportsFootballIcon;
+    if (/MMA|UFC|BOXING|PPV|BOX OFFICE/.test(name)) return SportsMmaIcon;
+    if (/KIDS|CHILD|FAMILY|FAMIL|ENFANT|COCUK|FEMIJET/.test(name)) return ChildCare;
     if (/CINEMA|MOVIE|FILM|SINEMA/.test(name)) return Movie;
     if (/MUSIC|MUZIK|MUZIKE|RADIO|RADIOFONO/.test(name)) return MusicNote;
     if (/NEWS|INFORMATION|HABER|LAJME/.test(name)) return Article;
@@ -89,7 +96,7 @@ const getCategoryIcon = (category: LiveTvBrowserCategory): SvgIconComponent => {
     return LiveTv;
 };
 
-const getGroupIcon = (icon: string): SvgIconComponent => {
+export const getGroupIcon = (icon: string): SvgIconComponent => {
     switch (icon.toLowerCase()) {
         case 'score':
             return SportsScoreIcon;
@@ -99,7 +106,6 @@ const getGroupIcon = (icon: string): SvgIconComponent => {
             return ScoreboardIcon;
         case 'sports':
             return SportsIcon;
-            
         case 'entertainment':
             return Movie;
         case 'general':
@@ -130,6 +136,237 @@ const loadOpenGroups = (storageKey: string): string[] => {
         return defaults;
     }
 };
+
+const resolveCategoryGroups = (categories: LiveTvBrowserCategory[]): ResolvedGroup[] => {
+    const categoryByName = new Map(
+        categories.map(category => [ normalise(category.name), category ])
+    );
+    const mappedNames = new Set<string>();
+
+    const groups: ResolvedGroup[] = liveTvCategoryGroupConfig.groups.map(group => {
+        const groupCategories = group.categories
+            .map(name => {
+                mappedNames.add(normalise(name));
+                return categoryByName.get(normalise(name));
+            })
+            .filter((category): category is LiveTvBrowserCategory => !!category);
+
+        return {
+            name: group.name,
+            icon: group.icon,
+            defaultView: group.defaultView ?? 'epg',
+            categories: groupCategories,
+            channelCount: groupCategories.reduce(
+                (total, category) => total + (category.channelCount ?? 0),
+                0
+            )
+        };
+    });
+
+    if (liveTvCategoryGroupConfig.settings.show_uncategorised) {
+        const uncategorised = categories.filter(
+            category => !mappedNames.has(normalise(category.name))
+        );
+
+        if (uncategorised.length > 0) {
+            groups.push({
+                name: 'Uncategorised',
+                icon: 'other',
+                defaultView: 'epg',
+                categories: uncategorised,
+                channelCount: uncategorised.reduce(
+                    (total, category) => total + (category.channelCount ?? 0),
+                    0
+                )
+            });
+        }
+    }
+
+    return groups;
+};
+
+/* -----------------------------------------------------------------
+ * Persistent Left Rail for Broadcast Command (GuideView)
+ * ----------------------------------------------------------------- */
+
+export const BroadcastCommandRail: FC<BroadcastCommandRailProps> = ({
+    categories,
+    allChannels,
+    selectedCategoryId,
+    onSelectAllChannels,
+    onSelectCategory,
+    storageKey,
+    collapsed,
+    onToggleCollapse
+}) => {
+    const [ openGroups, setOpenGroups ] = useState<string[]>(() => loadOpenGroups(storageKey));
+    const [ filterText, setFilterText ] = useState('');
+
+    const resolvedGroups = useMemo(() => resolveCategoryGroups(categories), [ categories ]);
+    const query = normalise(filterText);
+
+    const visibleGroups = useMemo(() => {
+        if (!query) return resolvedGroups;
+
+        return resolvedGroups
+            .map(group => ({
+                ...group,
+                categories: group.categories.filter(cat =>
+                    normalise(getLiveTvCategoryLabel(cat.name)).includes(query)
+                    || normalise(cat.name).includes(query)
+                    || normalise(group.name).includes(query)
+                )
+            }))
+            .filter(group => group.categories.length > 0);
+    }, [ query, resolvedGroups ]);
+
+    const toggleGroup = useCallback((groupName: string) => {
+        setOpenGroups(current => {
+            const isOpen = current.includes(groupName);
+            const next = liveTvCategoryGroupConfig.settings.single_open
+                ? (isOpen ? [] : [ groupName ])
+                : (isOpen ? current.filter(name => name !== groupName) : [ ...current, groupName ]);
+
+            if (liveTvCategoryGroupConfig.settings.remember_open_state) {
+                try {
+                    window.localStorage.setItem(storageKey, JSON.stringify(next));
+                } catch {
+                    // ignore storage errors
+                }
+            }
+            return next;
+        });
+    }, [ storageKey ]);
+
+    return (
+        <aside className={`bcRail${collapsed ? ' is-collapsed' : ''}`} aria-label='Live TV Categories'>
+            <div className='bcRailHeader'>
+                {!collapsed && (
+                    <div className='bcRailBrand'>
+                        <span className='bcRailDot' aria-hidden />
+                        <span className='bcRailTitle'>CATEGORIES</span>
+                        <span className='bcRailCount'>{categories.length}</span>
+                    </div>
+                )}
+                <ButtonBase
+                    type='button'
+                    className='bcRailCollapseBtn'
+                    onClick={onToggleCollapse}
+                    aria-label={collapsed ? 'Expand category rail' : 'Collapse category rail'}
+                    title={collapsed ? 'Expand category rail' : 'Collapse category rail'}
+                >
+                    {collapsed ? <ChevronRight fontSize='small' /> : <ChevronLeft fontSize='small' />}
+                </ButtonBase>
+            </div>
+
+            {!collapsed && (
+                <div className='bcRailSearchWrap'>
+                    <Search className='bcRailSearchIcon' aria-hidden />
+                    <input
+                        type='search'
+                        className='bcRailSearchInput'
+                        placeholder='Filter categories...'
+                        value={filterText}
+                        onChange={e => setFilterText(e.target.value)}
+                        aria-label='Filter Live TV categories'
+                    />
+                </div>
+            )}
+
+            <div className='bcRailScroll'>
+                <ButtonBase
+                    type='button'
+                    className={`bcRailItem bcRailItem-all${selectedCategoryId === allChannels.id ? ' is-active' : ''}`}
+                    onClick={onSelectAllChannels}
+                    title={allChannels.name}
+                >
+                    <span className='bcRailItemIcon'>
+                        <Apps fontSize='small' aria-hidden />
+                    </span>
+                    {!collapsed && (
+                        <>
+                            <span className='bcRailItemLabel'>{allChannels.name}</span>
+                            {allChannels.channelCount !== null && (
+                                <span className='bcRailBadge'>{allChannels.channelCount}</span>
+                            )}
+                        </>
+                    )}
+                </ButtonBase>
+
+                {visibleGroups.map(group => {
+                    const isOpen = query ? true : openGroups.includes(group.name);
+                    const GroupIcon = getGroupIcon(group.icon);
+                    const hasActiveChild = group.categories.some(c => c.id === selectedCategoryId);
+
+                    return (
+                        <div className={`bcRailGroup${isOpen ? ' is-open' : ''}`} key={group.name}>
+                            <ButtonBase
+                                type='button'
+                                className={`bcRailGroupHeader${hasActiveChild ? ' has-active' : ''}`}
+                                aria-expanded={isOpen}
+                                title={group.name}
+                                onClick={() => {
+                                    if (collapsed) {
+                                        onToggleCollapse();
+                                        if (!openGroups.includes(group.name)) {
+                                            toggleGroup(group.name);
+                                        }
+                                    } else {
+                                        toggleGroup(group.name);
+                                    }
+                                }}
+                            >
+                                <span className='bcRailGroupIcon'>
+                                    <GroupIcon fontSize='small' aria-hidden />
+                                </span>
+                                {!collapsed && (
+                                    <>
+                                        <span className='bcRailGroupName'>{group.name}</span>
+                                        <span className='bcRailGroupCount'>{group.channelCount}</span>
+                                        <ExpandMore
+                                            className={`bcRailChevron${isOpen ? ' is-open' : ''}`}
+                                            fontSize='small'
+                                            aria-hidden
+                                        />
+                                    </>
+                                )}
+                            </ButtonBase>
+
+                            {!collapsed && (
+                                <Collapse in={isOpen} timeout={180} unmountOnExit>
+                                    <div className='bcRailChildren'>
+                                        {group.categories.map(category => {
+                                            const active = category.id === selectedCategoryId;
+                                            const label = getLiveTvCategoryLabel(category.name);
+
+                                            return (
+                                                <ButtonBase
+                                                    key={category.id}
+                                                    type='button'
+                                                    className={`bcRailChild${active ? ' is-active' : ''}`}
+                                                    onClick={() => onSelectCategory(category.id)}
+                                                >
+                                                    <span className='bcRailChildLabel'>{label}</span>
+                                                    {category.channelCount !== null && (
+                                                        <span className='bcRailBadge'>{category.channelCount}</span>
+                                                    )}
+                                                </ButtonBase>
+                                            );
+                                        })}
+                                    </div>
+                                </Collapse>
+                            )}
+                        </div>
+                    );
+                })}
+            </div>
+        </aside>
+    );
+};
+
+/* -----------------------------------------------------------------
+ * Standalone Category Browser (Programmes tab + Fallback)
+ * ----------------------------------------------------------------- */
 
 interface CategoryTileProps {
     category: LiveTvBrowserCategory;
@@ -184,51 +421,7 @@ const LiveTvCategoryBrowser: FC<LiveTvCategoryBrowserProps> = ({
         () => loadOpenGroups(storageKey)
     );
 
-    const resolvedGroups = useMemo<ResolvedGroup[]>(() => {
-        const categoryByName = new Map(
-            categories.map(category => [ normalise(category.name), category ])
-        );
-        const mappedNames = new Set<string>();
-
-        const groups: ResolvedGroup[] = liveTvCategoryGroupConfig.groups.map(group => {
-            const groupCategories = group.categories
-                .map(name => {
-                    mappedNames.add(normalise(name));
-                    return categoryByName.get(normalise(name));
-                })
-                .filter((category): category is LiveTvBrowserCategory => !!category);
-
-            return {
-                name: group.name,
-                icon: group.icon,
-                categories: groupCategories,
-                channelCount: groupCategories.reduce(
-                    (total, category) => total + (category.channelCount ?? 0),
-                    0
-                )
-            };
-        });
-
-        if (liveTvCategoryGroupConfig.settings.show_uncategorised) {
-            const uncategorised = categories.filter(
-                category => !mappedNames.has(normalise(category.name))
-            );
-
-            if (uncategorised.length > 0) {
-                groups.push({
-                    name: 'Uncategorised',
-                    icon: 'other',
-                    categories: uncategorised,
-                    channelCount: uncategorised.reduce(
-                        (total, category) => total + (category.channelCount ?? 0),
-                        0
-                    )
-                });
-            }
-        }
-
-        return groups;
-    }, [ categories ]);
+    const resolvedGroups = useMemo(() => resolveCategoryGroups(categories), [ categories ]);
 
     const totalChannels = categories.reduce(
         (total, category) => total + (category.channelCount ?? 0),
@@ -259,7 +452,7 @@ const LiveTvCategoryBrowser: FC<LiveTvCategoryBrowserProps> = ({
     }, [ storageKey ]);
 
     return (
-        <Box className='padded-bottom-page liveTvCategoryBrowser'>
+        <Box className='padded-bottom-page liveTvCategoryBrowser liveTvBroadcastCommand'>
             <Box className='liveTvCategoryHero'>
                 <Box>
                     <Typography component='h1' variant='h4'>
@@ -306,7 +499,10 @@ const LiveTvCategoryBrowser: FC<LiveTvCategoryBrowserProps> = ({
                     const GroupIcon = getGroupIcon(group.icon);
 
                     return (
-                        <Box className='liveTvCategoryGroup' key={group.name}>
+                        <Box
+                            className={`liveTvCategoryGroup${isOpen ? ' is-open' : ''}`}
+                            key={group.name}
+                        >
                             <ButtonBase
                                 type='button'
                                 className='liveTvCategoryGroupHeader'

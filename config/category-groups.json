@@ -10,6 +10,7 @@
     {
       "name": "Main Sports",
       "icon": "score",
+      "defaultView": "epg",
       "categories": [
         "1.0-Sky/TNT Sports",
         "1.2-Favourites",
@@ -20,11 +21,13 @@
     {
       "name": "English Football",
       "icon": "soccer",
+      "defaultView": "grid",
       "categories": ["2.0-Premier League"]
     },
     {
       "name": "Events & PPV",
       "icon": "soccer2",
+      "defaultView": "grid",
       "categories": [
         "3.0-Sky Sports+ Events",
         "3.2-TNT / EPL Events",
@@ -35,6 +38,7 @@
     {
       "name": "Other Sports",
       "icon": "sports",
+      "defaultView": "epg",
       "categories": [
         "4.0-Main Channels",
         "5.2-Sports Extras",
@@ -44,6 +48,7 @@
     {
       "name": "Core Channels",
       "icon": "general",
+      "defaultView": "epg",
       "categories": [
         "5.0-UK Extras",
         "7.0-General",
@@ -56,6 +61,7 @@
     {
       "name": "Entertainment",
       "icon": "entertainment",
+      "defaultView": "epg",
       "categories": [
         "5.6-More Movies/Drama",
         "8.0-Comedy",
@@ -68,6 +74,7 @@
     {
       "name": "Miscellaneous",
       "icon": "other",
+      "defaultView": "epg",
       "categories": [
         "5.8-Kids Extras",
         "9.0-Kids/Family",
