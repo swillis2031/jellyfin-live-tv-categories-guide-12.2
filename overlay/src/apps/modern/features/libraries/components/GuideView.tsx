@@ -35,16 +35,26 @@ import 'styles/flexstyles.scss';
 const ALL_CHANNELS_ID = 'all-channels';
 const GUIDE_CATEGORY_PARAM = 'guideCategoryId';
 const GUIDE_STORAGE_KEY = 'live-tv-guide-top-category-groups-v2';
-const CHANNEL_META_REFRESH_MS = 120000;
+const THEME_MODE_STORAGE_KEY = 'bc-theme-mode-v1';
+const CHANNEL_CACHE_KEY_PREFIX = 'bc-channel-meta-v2:';
+const CHANNEL_CACHE_TTL_MS = 300000;
+const PROGRAM_REFRESH_MS = 120000;
+
+type BcThemeMode = 'auto' | 'dark' | 'light';
+type BcScheme = 'dark' | 'light';
 
 interface ChannelMeta {
     id: string;
     name: string;
     number: string;
     isFavorite: boolean;
-    currentProgramId?: string;
-    currentProgramName?: string;
-    currentProgramOverview?: string;
+}
+
+interface AiringProgram {
+    id: string;
+    channelId: string;
+    name: string;
+    overview?: string;
 }
 
 interface LiveTickerItem {
@@ -68,6 +78,87 @@ const isIgnoredTitle = (title: string, patterns: string[]): boolean => {
     const lower = title.trim().toLowerCase();
     if (!lower) return true;
     return patterns.some(p => lower.includes(p.toLowerCase()));
+};
+
+const parseRgbLuminance = (colorStr?: string | null): number | null => {
+    if (!colorStr) return null;
+    const match = colorStr.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)(?:,\s*([\d.]+))?\)/i);
+    if (!match) return null;
+    const alpha = match[4] !== undefined ? Number.parseFloat(match[4]) : 1;
+    if (alpha < 0.25) return null;
+    const r = Number.parseInt(match[1], 10);
+    const g = Number.parseInt(match[2], 10);
+    const b = Number.parseInt(match[3], 10);
+    return (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+};
+
+const detectParentScheme = (): BcScheme => {
+    const probes: (Element | null)[] = [
+        document.querySelector('.skinHeader'),
+        document.querySelector('.backgroundContainer'),
+        document.querySelector('.skinBody'),
+        document.body,
+        document.documentElement
+    ];
+
+    for (const el of probes) {
+        if (!el) continue;
+        const lum = parseRgbLuminance(window.getComputedStyle(el).backgroundColor);
+        if (lum !== null) {
+            return lum > 0.55 ? 'light' : 'dark';
+        }
+    }
+
+    const attr = (
+        document.documentElement.getAttribute('data-theme')
+        || document.body.getAttribute('data-theme')
+        || ''
+    ).toLowerCase();
+    if (attr.includes('light')) return 'light';
+
+    return 'dark';
+};
+
+const loadStoredThemeMode = (): BcThemeMode => {
+    try {
+        const raw = window.localStorage.getItem(THEME_MODE_STORAGE_KEY);
+        if (raw === 'dark' || raw === 'light' || raw === 'auto') return raw;
+    } catch {
+        // ignore storage restrictions
+    }
+    return 'auto';
+};
+
+const clearStuckGuideSpinner = () => {
+    try {
+        document.querySelectorAll('.docspinner').forEach(el => {
+            el.classList.add('hide');
+        });
+        (window as any).Dashboard?.hideLoadingMsg?.();
+    } catch {
+        // non-fatal cleanup
+    }
+};
+
+const readCachedChannels = (cacheKey: string): ChannelMeta[] | null => {
+    try {
+        const raw = window.sessionStorage.getItem(cacheKey);
+        if (!raw) return null;
+        const parsed = JSON.parse(raw) as { ts?: number; items?: ChannelMeta[] };
+        if (!parsed?.ts || !Array.isArray(parsed.items)) return null;
+        if (Date.now() - parsed.ts > CHANNEL_CACHE_TTL_MS) return null;
+        return parsed.items;
+    } catch {
+        return null;
+    }
+};
+
+const writeCachedChannels = (cacheKey: string, items: ChannelMeta[]) => {
+    try {
+        window.sessionStorage.setItem(cacheKey, JSON.stringify({ ts: Date.now(), items }));
+    } catch {
+        // ignore quota/privacy errors
+    }
 };
 
 const getChannelLogoUrl = (channel: any): string | null => {
@@ -103,6 +194,10 @@ const GuideView: FC = () => {
     const autoGridConfig = liveTvCategoryGroupConfig.settings.auto_grid;
     const tickerConfig = liveTvCategoryGroupConfig.settings.live_ticker;
 
+    const [ themeMode, setThemeMode ] = useState<BcThemeMode>(() => loadStoredThemeMode());
+    const [ parentScheme, setParentScheme ] = useState<BcScheme>(() => detectParentScheme());
+    const resolvedScheme: BcScheme = themeMode === 'auto' ? parentScheme : themeMode;
+
     const [ railCollapsed, setRailCollapsed ] = useState(false);
     const [ showTicker, setShowTicker ] = useState(tickerConfig.enabled);
     const [ tickerScope, setTickerScope ] = useState<LiveTvTickerScope>(tickerConfig.default_scope);
@@ -112,7 +207,51 @@ const GuideView: FC = () => {
     const [ hoveredChannel, setHoveredChannel ] = useState<any | null>(null);
 
     const [ channelMetaList, setChannelMetaList ] = useState<ChannelMeta[]>([]);
-    const [ channelMetaLoaded, setChannelMetaLoaded ] = useState(false);
+    const [ airingByChannelId, setAiringByChannelId ] = useState>(() => new Map());
+    const [ programsLoaded, setProgramsLoaded ] = useState(false);
+
+    // Watch Jellyfin's parent theme so Auto mode updates live on theme changes.
+    useEffect(() => {
+        const update = () => {
+            setParentScheme(prev => {
+                const next = detectParentScheme();
+                return prev === next ? prev : next;
+            });
+        };
+
+        update();
+        const timer = window.setTimeout(update, 350);
+
+        const attrObserver = new MutationObserver(update);
+        attrObserver.observe(document.documentElement, {
+            attributes: true,
+            attributeFilter: [ 'class', 'style', 'data-theme' ]
+        });
+        attrObserver.observe(document.body, {
+            attributes: true,
+            attributeFilter: [ 'class', 'style', 'data-theme' ]
+        });
+
+        const headObserver = new MutationObserver(() => {
+            window.setTimeout(update, 180);
+        });
+        headObserver.observe(document.head, { childList: true });
+
+        return () => {
+            window.clearTimeout(timer);
+            attrObserver.disconnect();
+            headObserver.disconnect();
+        };
+    }, []);
+
+    const handleSetThemeMode = useCallback((mode: BcThemeMode) => {
+        setThemeMode(mode);
+        try {
+            window.localStorage.setItem(THEME_MODE_STORAGE_KEY, mode);
+        } catch {
+            // ignore storage errors
+        }
+    }, []);
 
     // Default to Sky/TNT Sports (or first category) so Broadcast Command opens straight into Live TV.
     const defaultCategoryId = useMemo(() => {
@@ -144,20 +283,31 @@ const GuideView: FC = () => {
     const guideReady = categoryId === ALL_CHANNELS_ID
         || (channelsQuery.isSuccess && (suppliedChannels?.length ?? 0) > 0);
 
-    // Single cached channel + CurrentProgram lookup (refreshes every 2m only while tab is visible).
+    // Tier 1: Fast cached channel metadata with AddCurrentProgram=false (avoids 1000x DB stalls).
     useEffect(() => {
         let cancelled = false;
         const apiClient = window.ApiClient as any;
         if (!apiClient?.getLiveTvChannels) return;
 
-        const fetchMeta = async () => {
+        const userId = String(apiClient.getCurrentUserId?.() ?? 'anon');
+        const serverId = String(apiClient.serverId?.() ?? 'default');
+        const cacheKey = `${CHANNEL_CACHE_KEY_PREFIX}${serverId}:${userId}`;
+
+        const cached = readCachedChannels(cacheKey);
+        if (cached) {
+            setChannelMetaList(cached);
+            return;
+        }
+
+        const loadChannels = async () => {
             try {
                 const result = await apiClient.getLiveTvChannels({
-                    UserId: apiClient.getCurrentUserId(),
+                    UserId: userId,
                     Limit: 1000,
                     EnableUserData: true,
-                    AddCurrentProgram: true,
-                    EnableImageTypes: []
+                    AddCurrentProgram: false,
+                    EnableImageTypes: [],
+                    EnableTotalRecordCount: false
                 });
                 if (cancelled) return;
 
@@ -168,61 +318,75 @@ const GuideView: FC = () => {
                         id: String(ch.Id),
                         name: String(ch.Name || '').trim(),
                         number: String(ch.ChannelNumber ?? ch.Number ?? '').trim(),
-                        isFavorite: Boolean(ch.UserData?.IsFavorite),
-                        currentProgramId: ch.CurrentProgram?.Id ? String(ch.CurrentProgram.Id) : undefined,
-                        currentProgramName: ch.CurrentProgram?.Name ? String(ch.CurrentProgram.Name).trim() : undefined,
-                        currentProgramOverview: ch.CurrentProgram?.Overview ? String(ch.CurrentProgram.Overview).trim() : undefined
+                        isFavorite: Boolean(ch.UserData?.IsFavorite)
                     }));
 
-                // Fallback: if server omitted CurrentProgram on channels, pull one compact airing-program batch.
-                const hasAnyCurrent = mapped.some(m => Boolean(m.currentProgramName));
-                if (!hasAnyCurrent && apiClient.getLiveTvPrograms) {
-                    const byId = new Map<string, ChannelMeta>(mapped.map(m => [ m.id, m ]));
-                    try {
-                        const progRes = await apiClient.getLiveTvPrograms({
-                            UserId: apiClient.getCurrentUserId(),
-                            IsAiring: true,
-                            HasAired: false,
-                            Limit: 120
-                        });
-                        if (!cancelled) {
-                            const progs: any[] = progRes?.Items ?? [];
-                            for (const p of progs) {
-                                const cid = p?.ChannelId ? String(p.ChannelId) : '';
-                                const entry = cid ? byId.get(cid) : undefined;
-                                if (entry && !entry.currentProgramName && p?.Name) {
-                                    entry.currentProgramId = p.Id ? String(p.Id) : undefined;
-                                    entry.currentProgramName = String(p.Name).trim();
-                                    entry.currentProgramOverview = p.Overview ? String(p.Overview).trim() : undefined;
-                                }
-                            }
-                        }
-                    } catch {
-                        // non-fatal fallback failure
-                    }
-                }
-
-                if (!cancelled) {
-                    setChannelMetaList(mapped);
-                    setChannelMetaLoaded(true);
-                }
+                writeCachedChannels(cacheKey, mapped);
+                setChannelMetaList(mapped);
             } catch {
-                if (!cancelled) {
-                    setChannelMetaLoaded(true);
-                }
+                // Non-fatal: ticker/labels fall back to supplied category channels.
             }
         };
 
-        void fetchMeta();
-
-        const interval = window.setInterval(() => {
-            if (!document.hidden) {
-                void fetchMeta();
-            }
-        }, CHANNEL_META_REFRESH_MS);
+        void loadChannels();
 
         return () => {
             cancelled = true;
+        };
+    }, []);
+
+    // Tier 2: Deferred compact airing-program batch (keeps first Grid/Favourites render unblocked).
+    useEffect(() => {
+        let cancelled = false;
+        const apiClient = window.ApiClient as any;
+        if (!apiClient?.getLiveTvPrograms) return;
+
+        const fetchAiring = async () => {
+            try {
+                const result = await apiClient.getLiveTvPrograms({
+                    UserId: apiClient.getCurrentUserId(),
+                    IsAiring: true,
+                    HasAired: false,
+                    Limit: 160,
+                    EnableImages: false,
+                    EnableUserData: false,
+                    EnableTotalRecordCount: false,
+                    Fields: 'Overview'
+                });
+                if (cancelled) return;
+
+                const map = new Map<string, AiringProgram>();
+                for (const p of result?.Items ?? []) {
+                    const cid = p?.ChannelId ? String(p.ChannelId) : '';
+                    if (!cid || map.has(cid) || !p?.Name) continue;
+                    map.set(cid, {
+                        id: p.Id ? String(p.Id) : `${cid}-${p.Name}`,
+                        channelId: cid,
+                        name: String(p.Name).trim(),
+                        overview: p.Overview ? String(p.Overview).trim() : undefined
+                    });
+                }
+
+                setAiringByChannelId(map);
+                setProgramsLoaded(true);
+            } catch {
+                if (!cancelled) setProgramsLoaded(true);
+            }
+        };
+
+        const initialTimer = window.setTimeout(() => {
+            if (!cancelled) void fetchAiring();
+        }, 300);
+
+        const interval = window.setInterval(() => {
+            if (!document.hidden && !cancelled) {
+                void fetchAiring();
+            }
+        }, PROGRAM_REFRESH_MS);
+
+        return () => {
+            cancelled = true;
+            window.clearTimeout(initialTimer);
             window.clearInterval(interval);
         };
     }, []);
@@ -242,12 +406,6 @@ const GuideView: FC = () => {
         return map;
     }, [ channelMetaList ]);
 
-    const hasAnyCurrentProgramGlobal = useMemo(
-        () => channelMetaList.some(m => Boolean(m.currentProgramName)),
-        [ channelMetaList ]
-    );
-
-    // Preset view from category-groups.json (per-category grid_categories first, then group defaultView).
     const presetViewMode = useMemo<LiveTvDefaultViewMode>(() => {
         if (categoryId === ALL_CHANNELS_ID) return 'epg';
         return getDefaultViewForCategory(selectedCategory?.name);
@@ -263,51 +421,12 @@ const GuideView: FC = () => {
     const activeViewMode: LiveTvDefaultViewMode = viewModeOverride
         ?? (isAutoGrid ? 'grid' : presetViewMode);
 
-    // Fast path (zero extra requests): evaluate EPG coverage from cached CurrentProgram data before mounting EPG.
+    // Clear any lingering native Guide spinner whenever Grid view is active.
     useEffect(() => {
-        if (
-            !autoGridConfig.enabled
-            || categoryId === ALL_CHANNELS_ID
-            || presetViewMode !== 'epg'
-            || !guideReady
-            || !suppliedChannels
-            || suppliedChannels.length < autoGridConfig.min_channels
-            || !channelMetaLoaded
-            || !hasAnyCurrentProgramGlobal
-            || autoGridCategoryMap[categoryId] !== undefined
-        ) {
-            return;
+        if (activeViewMode === 'grid') {
+            clearStuckGuideSpinner();
         }
-
-        let populated = 0;
-        for (const ch of suppliedChannels) {
-            const meta = ch?.Id ? channelMetaById.get(String(ch.Id)) : undefined;
-            if (meta?.currentProgramName || ch?.CurrentProgram?.Name) {
-                populated += 1;
-            }
-        }
-
-        const ratio = populated / suppliedChannels.length;
-        const shouldUseGrid = ratio < autoGridConfig.min_coverage_ratio;
-
-        setAutoGridCategoryMap(prev => (
-            prev[categoryId] === shouldUseGrid
-                ? prev
-                : { ...prev, [categoryId]: shouldUseGrid }
-        ));
-    }, [
-        autoGridCategoryMap,
-        autoGridConfig.enabled,
-        autoGridConfig.min_channels,
-        autoGridConfig.min_coverage_ratio,
-        categoryId,
-        channelMetaById,
-        channelMetaLoaded,
-        guideReady,
-        hasAnyCurrentProgramGlobal,
-        presetViewMode,
-        suppliedChannels
-    ]);
+    }, [ activeViewMode, categoryId ]);
 
     const selectCategory = useCallback((selectedCategoryId: string) => {
         setViewModeOverride(null);
@@ -336,7 +455,8 @@ const GuideView: FC = () => {
         const buildFromList = (source: ChannelMeta[], filterByPinned: boolean): Candidate[] => {
             const out: Candidate[] = [];
             for (const ch of source) {
-                const title = ch.currentProgramName || '';
+                const prog = airingByChannelId.get(ch.id);
+                const title = prog?.name || '';
                 if (!title || isIgnoredTitle(title, ignore)) continue;
 
                 const numericCh = Number.parseFloat(ch.number) || 99999;
@@ -369,7 +489,7 @@ const GuideView: FC = () => {
                 }
 
                 out.push({
-                    id: ch.currentProgramId || `${ch.id}-${title}`,
+                    id: prog?.id || `${ch.id}-${title}`,
                     channelId: ch.id,
                     channelNumber: ch.number,
                     channelName: ch.name || (ch.number ? `Ch ${ch.number}` : 'Channel'),
@@ -393,16 +513,12 @@ const GuideView: FC = () => {
                     id: cid,
                     name: String(ch?.Name || '').trim(),
                     number: String(ch?.ChannelNumber ?? ch?.Number ?? '').trim(),
-                    isFavorite: Boolean(ch?.UserData?.IsFavorite),
-                    currentProgramId: ch?.CurrentProgram?.Id ? String(ch.CurrentProgram.Id) : undefined,
-                    currentProgramName: ch?.CurrentProgram?.Name ? String(ch.CurrentProgram.Name).trim() : undefined,
-                    currentProgramOverview: ch?.CurrentProgram?.Overview ? String(ch.CurrentProgram.Overview).trim() : undefined
+                    isFavorite: Boolean(ch?.UserData?.IsFavorite)
                 };
             });
             candidates = buildFromList(catMetas, false);
         } else {
             candidates = buildFromList(channelMetaList, true);
-            // If no pinned/favourite channel is currently airing, fall back to live events across all channels.
             if (candidates.length === 0) {
                 candidates = buildFromList(channelMetaList, false);
             }
@@ -437,6 +553,7 @@ const GuideView: FC = () => {
 
         return finalItems;
     }, [
+        airingByChannelId,
         categoryId,
         channelMetaById,
         channelMetaList,
@@ -472,10 +589,11 @@ const GuideView: FC = () => {
             instance.destroy();
             if (guideInstance.current === instance) guideInstance.current = null;
             element.innerHTML = '';
+            clearStuckGuideSpinner();
         };
     }, [ activeViewMode, categoryId, guideReady, returnToCategories, suppliedChannels ]);
 
-    // Inject faded channel name between channel number and logo + fallback DOM sparse-EPG check.
+    // Inject faded channel names + inspect rendered EPG rows for sparse auto-grid fallback.
     useEffect(() => {
         if (activeViewMode !== 'epg' || !guideReady) return;
         const container = tvGuideContainerRef.current;
@@ -524,7 +642,6 @@ const GuideView: FC = () => {
         let domCheckDone = !autoGridConfig.enabled
             || categoryId === ALL_CHANNELS_ID
             || presetViewMode !== 'epg'
-            || (channelMetaLoaded && hasAnyCurrentProgramGlobal)
             || autoGridCategoryMap[categoryId] !== undefined;
 
         const checkDomCoverage = () => {
@@ -532,7 +649,6 @@ const GuideView: FC = () => {
             const rows = container.querySelectorAll('.channelPrograms');
             if (rows.length < autoGridConfig.min_channels) return;
 
-            // Wait while Jellyfin spinner is actively visible inside the guide.
             if (container.querySelector('.docspinner:not(.hide)')) {
                 settleTimer = window.setTimeout(checkDomCoverage, 450);
                 return;
@@ -584,9 +700,7 @@ const GuideView: FC = () => {
         categoryId,
         channelMetaById,
         channelMetaByNumber,
-        channelMetaLoaded,
         guideReady,
-        hasAnyCurrentProgramGlobal,
         presetViewMode,
         suppliedChannels
     ]);
@@ -597,13 +711,12 @@ const GuideView: FC = () => {
         if (!q) return list;
 
         return list.filter((ch: any) => {
-            const meta = ch?.Id ? channelMetaById.get(String(ch.Id)) : undefined;
-            const currentName = meta?.currentProgramName || ch?.CurrentProgram?.Name || '';
+            const progName = airingByChannelId.get(String(ch?.Id ?? ''))?.name || ch?.CurrentProgram?.Name || '';
             return String(ch.Name ?? '').toLowerCase().includes(q)
                 || String(ch.ChannelNumber ?? ch.Number ?? '').toLowerCase().includes(q)
-                || currentName.toLowerCase().includes(q);
+                || progName.toLowerCase().includes(q);
         });
-    }, [ channelMetaById, gridFilter, suppliedChannels ]);
+    }, [ airingByChannelId, gridFilter, suppliedChannels ]);
 
     if (categoriesQuery.isPending) return <Loading />;
 
@@ -630,10 +743,16 @@ const GuideView: FC = () => {
         selectedCategory?.name ?? globalize.translate('AllChannels')
     );
 
-    const hoveredMeta = hoveredChannel?.Id ? channelMetaById.get(String(hoveredChannel.Id)) : undefined;
+    const hoveredId = hoveredChannel?.Id ? String(hoveredChannel.Id) : '';
+    const hoveredMeta = hoveredId ? channelMetaById.get(hoveredId) : undefined;
+    const hoveredProg = hoveredId ? airingByChannelId.get(hoveredId) : undefined;
+    const useLazyImages = (filteredGridChannels.length) > 40;
 
     return (
-        <Box className='liveTvBroadcastCommand bcWorkspace'>
+        <Box
+            className='liveTvBroadcastCommand bcWorkspace'
+            data-bc-scheme={resolvedScheme}
+        >
             <BroadcastCommandRail
                 categories={categories}
                 allChannels={{
@@ -691,9 +810,11 @@ const GuideView: FC = () => {
                                 </ButtonBase>
                             )) : (
                                 <span className='bcTickerEmpty'>
-                                    {tickerScope === 'category'
-                                        ? 'No active EPG programmes in this category.'
-                                        : 'Loading live broadcasts...'}
+                                    {!programsLoaded
+                                        ? 'Loading live broadcasts...'
+                                        : tickerScope === 'category'
+                                            ? 'No active EPG programmes in this category.'
+                                            : 'No matching live broadcasts right now.'}
                                 </span>
                             )}
                         </div>
@@ -738,6 +859,22 @@ const GuideView: FC = () => {
                             />
                         )}
 
+                        <div className='bcViewSwitch' role='group' aria-label='Guide theme mode'>
+                            {([ 'auto', 'dark', 'light' ] as BcThemeMode[]).map(mode => (
+                                <ButtonBase
+                                    key={mode}
+                                    type='button'
+                                    className={`bcViewBtn bcThemeBtn${themeMode === mode ? ' is-active' : ''}`}
+                                    onClick={() => handleSetThemeMode(mode)}
+                                    title={mode === 'auto'
+                                        ? `Following Jellyfin theme (${parentScheme})`
+                                        : `Lock Live TV to ${mode} theme`}
+                                >
+                                    {mode === 'auto' ? 'Auto' : mode === 'dark' ? 'Dark' : 'Light'}
+                                </ButtonBase>
+                            ))}
+                        </div>
+
                         {categoryId !== ALL_CHANNELS_ID && (
                             <div className='bcViewSwitch' role='group' aria-label='Guide view mode'>
                                 <ButtonBase
@@ -765,7 +902,12 @@ const GuideView: FC = () => {
                     </div>
                 </div>
 
-                {categoryId !== ALL_CHANNELS_ID && channelsQuery.isPending && <Loading />}
+                {categoryId !== ALL_CHANNELS_ID && channelsQuery.isPending && (
+                    <div className='bcInlineLoading'>
+                        <span className='bcLoadingBar' aria-hidden />
+                        <span>Loading channels for {activeCategoryLabel}...</span>
+                    </div>
+                )}
 
                 {categoryId !== ALL_CHANNELS_ID && channelsQuery.isError && (
                     <Box sx={{ p: 2 }}>
@@ -785,9 +927,11 @@ const GuideView: FC = () => {
                             <div className='bcClubGrid'>
                                 {filteredGridChannels.map((ch: any) => {
                                     const logoUrl = getChannelLogoUrl(ch);
-                                    const meta = ch?.Id ? channelMetaById.get(String(ch.Id)) : undefined;
+                                    const cid = ch?.Id ? String(ch.Id) : '';
+                                    const meta = cid ? channelMetaById.get(cid) : undefined;
+                                    const prog = cid ? airingByChannelId.get(cid) : undefined;
                                     const chNum = meta?.number || ch.ChannelNumber || ch.Number || '';
-                                    const currentProg = meta?.currentProgramName
+                                    const currentProg = prog?.name
                                         || ch.CurrentProgram?.Name
                                         || 'Matchday / Event Channel';
 
@@ -810,7 +954,8 @@ const GuideView: FC = () => {
                                                         className='bcClubLogo'
                                                         src={logoUrl}
                                                         alt={ch.Name}
-                                                        loading='lazy'
+                                                        loading={useLazyImages ? 'lazy' : 'eager'}
+                                                        decoding='async'
                                                     />
                                                 ) : (
                                                     <span className='bcClubNum'>TV</span>
@@ -832,8 +977,8 @@ const GuideView: FC = () => {
                                         : activeCategoryLabel}
                                 </div>
                                 <div className='bcInspectorSub'>
-                                    {hoveredMeta?.currentProgramOverview
-                                        || hoveredMeta?.currentProgramName
+                                    {hoveredProg?.overview
+                                        || hoveredProg?.name
                                         || hoveredChannel?.CurrentProgram?.Overview
                                         || hoveredChannel?.CurrentProgram?.Name
                                         || 'Select any channel card to launch Direct Play immediately.'}
