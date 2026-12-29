@@ -9,9 +9,9 @@ root = Path(sys.argv[1])
 path = root / "src/apps/modern/features/libraries/components/LiveTvCategoriesView.tsx"
 text = path.read_text(encoding="utf-8")
 
-import_marker = "import Loading from 'components/loading/LoadingComponent';\n"
+import_marker = "import React, { type FC, useCallback, useEffect, useMemo, useRef } from 'react';\n"
 if import_marker not in text:
-    raise SystemExit("Could not find LiveTvCategoriesView import marker")
+    raise SystemExit("Could not find upstream v0.9.0.1 LiveTvCategoriesView React import marker")
 
 if "import LiveTvCategoryBrowser from './LiveTvCategoryBrowser';" not in text:
     text = text.replace(

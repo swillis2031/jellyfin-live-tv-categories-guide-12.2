@@ -1,86 +1,80 @@
 {
-    "settings":  {
-                     "default_open":  [
-                                          "Main Sports"
-                                      ],
-                     "remember_open_state":  true,
-                     "show_uncategorised":  true,
-                     "show_group_channel_counts":  true,
-                     "single_open":  true
-                 },
-    "groups":  [
-                   {
-                       "name":  "Main Sports",
-                       "icon":  "score",
-                       "categories":  [
-                                          "1.0-Sky/TNT Sports",
-                                          "1.2-Favourites",
-                                          "1.4-PDC/Pool/UFC",
-                                          "1.6-NFL/NBA/NHL",
-                                          "1.8-Box Office"
-                                      ]
-                   },
-                   {
-                       "name":  "English Football",
-                       "icon":  "soccer",
-                       "categories":  [
-                                          "2.0-Premier League",
-                                          "2.2-Championship",
-                                          "2.4-League One",
-                                          "2.6-League Two",
-                                          "2.8-National League"
-                                      ]
-                   },
-                   {
-                       "name":  "Other Football",
-                       "icon":  "soccer2",
-                       "categories":  [
-                                          "3.0-FA Cup",
-                                          "3.2-SPFL/Cup",
-                                          "3.4-UEFA",
-                                          "3.6-International",
-                                          "3.8-Live/PPV"
-                                      ]
-                   },
-                   {
-                       "name":  "Other Sports",
-                       "icon":  "sports",
-                       "categories":  [
-                                          "4.0-Main Channels"
-                                      ]
-                   },
-                   {
-                       "name":  "Core Channels",
-                       "icon":  "general",
-                       "categories":  [
-                                          "7.0-General",
-                                          "7.2-Lifestyle",
-                                          "7.4-Nature",
-                                          "7.6-Documentary",
-                                          "7.8-Catchup"
-                                      ]
-                   },
-                   {
-                       "name":  "Entertainment",
-                       "icon":  "entertainment",
-                       "categories":  [
-                                          "8.0-Comedy",
-                                          "8.2-Quiz/Game",
-                                          "8.4-Movies",
-                                          "8.6-Reality TV",
-                                          "8.8-Music/Radio"
-                                      ]
-                   },
-                   {
-                       "name":  "Miscellaneous",
-                       "icon":  "other",
-                       "categories":  [
-                                          "9.0-Kids/Family",
-                                          "9.2-Shopping",
-                                          "9.4-News/Info",
-                                          "9.6-Regional",
-                                          "9.8-Religion"
-                                      ]
-                   }
-               ]
+  "settings": {
+    "default_open": ["Main Sports"],
+    "remember_open_state": true,
+    "show_uncategorised": true,
+    "show_group_channel_counts": true,
+    "single_open": true
+  },
+  "groups": [
+    {
+      "name": "Main Sports",
+      "icon": "score",
+      "categories": [
+        "1.0-Sky/TNT Sports",
+        "1.2-Favourites",
+        "1.6-NFL/NBA/NHL",
+        "1.8-Box Office"
+      ]
+    },
+    {
+      "name": "English Football",
+      "icon": "soccer",
+      "categories": ["2.0-Premier League"]
+    },
+    {
+      "name": "Events & PPV",
+      "icon": "soccer2",
+      "categories": [
+        "3.0-Sky Sports+ Events",
+        "3.2-TNT / EPL Events",
+        "3.4-PPV / UFC / Boxing",
+        "3.6-NBA / US Events"
+      ]
+    },
+    {
+      "name": "Other Sports",
+      "icon": "sports",
+      "categories": [
+        "4.0-Main Channels",
+        "5.2-Sports Extras",
+        "5.4-IE/CA/US Sports"
+      ]
+    },
+    {
+      "name": "Core Channels",
+      "icon": "general",
+      "categories": [
+        "5.0-UK Extras",
+        "7.0-General",
+        "7.2-Lifestyle",
+        "7.4-Nature",
+        "7.6-Documentary",
+        "7.8-Catchup"
+      ]
+    },
+    {
+      "name": "Entertainment",
+      "icon": "entertainment",
+      "categories": [
+        "5.6-More Movies/Drama",
+        "8.0-Comedy",
+        "8.2-Quiz/Game",
+        "8.4-Movies",
+        "8.6-Reality TV",
+        "8.8-Music/Radio"
+      ]
+    },
+    {
+      "name": "Miscellaneous",
+      "icon": "other",
+      "categories": [
+        "5.8-Kids Extras",
+        "9.0-Kids/Family",
+        "9.2-Shopping",
+        "9.4-News/Info",
+        "9.6-Regional"
+      ]
+    }
+  ]
 }

@@ -1,8 +1,8 @@
 {
   "repository": "JeKaQM/jellyfin-live-tv-category-browser",
-  "tag": "v0.6.0.0",
-  "commit": "8792acda4e02adfbd8ec7cbffd6d506d1c2200ca",
-  "jellyfinWebTag": "v12.2",
-  "jellyfinWebCommit": "61b1f890365ad15138e943e694af723c1d47df2a",
-  "customVersion": "0.6.0.1"
+  "tag": "v0.9.0.1",
+  "commit": "f6f03c7307a23c7421250d00c156ff8468eaade1",
+  "jellyfinWebTag": "v12.4",
+  "jellyfinWebCommit": "0a580ce8df89282dfd120b6d5efb8e106da23bd5",
+  "customVersion": "0.9.0.2"
 }

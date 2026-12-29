@@ -1,4 +1,4 @@
-name: Build Live TV Categories v6 + Modern Filtered Guide
+name: Build Live TV Categories v0.9.0.2 + Jellyfin Web 12.4 Filtered Guide
 
 on:
   workflow_dispatch:
@@ -7,12 +7,12 @@ permissions:
   contents: write
 
 env:
-  UPSTREAM_TAG: v0.6.0.0
-  UPSTREAM_COMMIT: 8792acda4e02adfbd8ec7cbffd6d506d1c2200ca
-  JELLYFIN_WEB_COMMIT: 61b1f890365ad15138e943e694af723c1d47df2a
-  PLUGIN_VERSION: 0.6.0.3
-  RELEASE_TAG: v0.6.0.3-jf12.2-filtered-guide
-  PACKAGE_NAME: Jellyfin.Plugin.LiveTvCategories_0.6.0.3.zip
+  UPSTREAM_TAG: v0.9.0.1
+  UPSTREAM_COMMIT: f6f03c7307a23c7421250d00c156ff8468eaade1
+  JELLYFIN_WEB_COMMIT: 0a580ce8df89282dfd120b6d5efb8e106da23bd5
+  PLUGIN_VERSION: 0.9.0.2
+  RELEASE_TAG: v0.9.0.2-jf12.4-filtered-guide
+  PACKAGE_NAME: Jellyfin.Plugin.LiveTvCategories_0.9.0.2.zip
 
 jobs:
   build:
@@ -22,18 +22,18 @@ jobs:
       - name: Checkout this custom builder repository
         uses: actions/checkout@v4
 
-      - name: Get upstream Live TV Categories v0.6.0.0
+      - name: Get upstream Live TV Categories v0.9.0.1
         uses: actions/checkout@v4
         with:
           repository: JeKaQM/jellyfin-live-tv-category-browser
-          ref: 8792acda4e02adfbd8ec7cbffd6d506d1c2200ca
+          ref: f6f03c7307a23c7421250d00c156ff8468eaade1
           path: source
 
-      - name: Get exact Jellyfin Web 12.2 source required by upstream v6
+      - name: Get exact Jellyfin Web 12.4 source required by upstream v0.9.0.1
         uses: actions/checkout@v4
         with:
           repository: jellyfin/jellyfin-web
-          ref: 61b1f890365ad15138e943e694af723c1d47df2a
+          ref: 0a580ce8df89282dfd120b6d5efb8e106da23bd5
           path: jellyfin-web
 
       - name: Set up .NET 10
@@ -52,13 +52,16 @@ jobs:
           set -euo pipefail
           test "$(git -C source rev-parse HEAD)" = "$UPSTREAM_COMMIT"
           test "$(git -C jellyfin-web rev-parse HEAD)" = "$JELLYFIN_WEB_COMMIT"
+          test "$(node -p "require('./jellyfin-web/package.json').version")" = "12.4.0"
+          test "$(node -p "require('./jellyfin-web/package.json').dependencies['@jellyfin/sdk']")" = "1.0.2"
           echo "Upstream plugin: $UPSTREAM_COMMIT"
           echo "Jellyfin Web:     $JELLYFIN_WEB_COMMIT"
+          echo "Jellyfin Web SDK: 1.0.2"
 
       - name: Set custom plugin version
         run: python3 scripts/set_custom_version.py source "$PLUGIN_VERSION"
 
-      - name: Apply upstream v6 Jellyfin Web integration
+      - name: Apply upstream v0.9.0.1 Jellyfin Web integration
         shell: bash
         run: |
           set -euo pipefail
@@ -102,7 +105,7 @@ jobs:
             overlay/src/components/guide/category-modern.scss \
             jellyfin-web/src/components/guide/category-modern.scss
 
-      - name: Apply custom Programmes hierarchy to upstream v6
+      - name: Apply custom Programmes hierarchy to upstream v0.9.0.1
         run: python3 scripts/patch_programmes_v6.py jellyfin-web
 
       - name: Apply category-filtered native Guide support
@@ -111,27 +114,27 @@ jobs:
       - name: Apply modern Guide styling and tooltip behaviour
         run: python3 scripts/patch_guide_modern.py jellyfin-web
 
-      - name: Verify custom v6 Web assembly
+      - name: Verify custom Web assembly
         shell: bash
         run: |
           set -euo pipefail
           python3 scripts/check_category_labels.py jellyfin-web
           python3 scripts/verify_v6_customizations.py jellyfin-web
 
-      - name: Build Jellyfin Web 12.2
+      - name: Build Jellyfin Web 12.4
         working-directory: jellyfin-web
         run: |
           npm ci
           npm run build:production
 
-      - name: Build and test upstream v6 server plugin
+      - name: Build and test upstream v0.9.0.1 server plugin
         shell: bash
         run: |
           set -euo pipefail
           PLUGIN_OUTPUT_DIR="$GITHUB_WORKSPACE/artifacts/plugin" \
             bash source/scripts/build-plugin.sh
 
-      - name: Package using upstream v6 catalog builder
+      - name: Package using upstream v0.9.0.1 catalog builder
         shell: bash
         run: |
           set -euo pipefail
@@ -156,15 +159,15 @@ jobs:
           plugin = manifest[0]
           plugin['overview'] = 'Grouped Live TV browsing plus a category-filtered Jellyfin Guide'
           plugin['description'] = (
-              'Based on upstream Live TV Categories v0.6.0.0, retaining its backend, '
-              'compatibility adapter, standalone browser and Jellyfin 12.2 integration. '
+              'Based on upstream Live TV Categories v0.9.0.1, retaining its backend, '
+              'compatibility adapter, standalone browser and Jellyfin Web 12.4 integration. '
               'Adds editable parent category accordions, cleaned display labels and a '
               'category-filtered native EPG Guide.'
           )
           plugin['owner'] = 'jeno / swillis2031 custom filtered-guide build'
           plugin['versions'][0]['changelog'] = (
-              'Rebased custom build on upstream v0.6.0.0. Preserves upstream v6 core mechanics '
-              'and adds editable parent category groups, hidden numeric display prefixes, '
+              'Rebased custom build on upstream v0.9.0.1 and Jellyfin Web 12.4. '
+              'Preserves upstream core mechanics and adds editable parent category groups, hidden numeric display prefixes, '
               'grouped Programmes browsing and the category-filtered modern Guide.'
           )
           path.write_text(json.dumps(manifest, indent=2) + '\n', encoding='utf-8')
@@ -173,7 +176,7 @@ jobs:
       - name: Upload Actions build artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Live-TV-Categories-v6-Filtered-Guide
+          name: Live-TV-Categories-v0.9.0.2-Filtered-Guide
           path: |
             artifacts/catalog/${{ env.PACKAGE_NAME }}
             artifacts/catalog/manifest.json
@@ -183,15 +186,15 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ env.RELEASE_TAG }}
-          name: Live TV Categories 0.6.0.3 - Upstream v6 + Filtered Guide
+          name: Live TV Categories 0.9.0.2 - Upstream v0.9.0.1 + Jellyfin Web 12.4 Filtered Guide
           body: |
-            Custom build based directly on JeKaQM Live TV Categories v0.6.0.0.
+            Custom build based directly on JeKaQM Live TV Categories v0.9.0.1.
 
-            Upstream v6 retained:
-            - v6 backend/category discovery and compatibility adapter
-            - Jellyfin 12.0/12.1/12.2 server compatibility model
-            - official v6 Jellyfin Web 12.2 integration
-            - independent /LiveTvCategories/ui/ browser
+            Upstream v0.9.0.1 retained:
+            - current backend/category discovery and compatibility adapter
+            - Jellyfin 12.0 through 12.4 server compatibility model
+            - official Jellyfin Web 12.4 integration, including SDK 1.0.2
+            - independent /LiveTvCategories/ui/ browser and sign-in flow
             - upstream permission, source-failure and category API handling
 
             Custom additions retained:
@@ -204,8 +207,8 @@ jobs:
             - modern rounded EPG styling and clearer logos
             - programme title/description/time tooltip on hover or keyboard focus
 
-            Upstream base: v0.6.0.0 (8792acda4e02adfbd8ec7cbffd6d506d1c2200ca)
-            Jellyfin Web base: v12.2 exact commit 61b1f890365ad15138e943e694af723c1d47df2a
+            Upstream base: v0.9.0.1 (f6f03c7307a23c7421250d00c156ff8468eaade1)
+            Jellyfin Web base: v12.4 exact commit 0a580ce8df89282dfd120b6d5efb8e106da23bd5
           make_latest: true
           files: |
             artifacts/catalog/${{ env.PACKAGE_NAME }}
