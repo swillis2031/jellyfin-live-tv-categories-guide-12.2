@@ -70,20 +70,13 @@ jobs:
       - name: Set custom plugin version
         run: python3 scripts/set_custom_version.py source "$PLUGIN_VERSION"
 
-      - name: Apply upstream v0.9.0.1 Jellyfin Web integration
-        shell: bash
-        run: |
-          set -euo pipefail
-          JELLYFIN_WEB_SOURCE="$GITHUB_WORKSPACE/jellyfin-web" \
-            bash source/scripts/prepare-jellyfin-web.sh
-
       - name: Generate custom category-group mapping
         shell: bash
         run: |
           set -euo pipefail
           python3 scripts/generate_category_groups.py \
             config/category-groups.json \
-            jellyfin-web/src/apps/modern/features/libraries/utils/liveTvCategoryGroups.generated.ts
+            source/web/integration/src/apps/modern/features/libraries/utils/liveTvCategoryGroups.generated.ts
 
       - name: Add custom grouped browser and filtered Guide files
         shell: bash
@@ -92,30 +85,39 @@ jobs:
 
           install -m 0644 \
             overlay/src/apps/modern/features/libraries/components/LiveTvCategoryBrowser.tsx \
-            jellyfin-web/src/apps/modern/features/libraries/components/LiveTvCategoryBrowser.tsx
+            source/web/integration/src/apps/modern/features/libraries/components/LiveTvCategoryBrowser.tsx
 
           install -m 0644 \
             overlay/src/apps/modern/features/libraries/components/liveTvCategoryBrowser.scss \
-            jellyfin-web/src/apps/modern/features/libraries/components/liveTvCategoryBrowser.scss
+            source/web/integration/src/apps/modern/features/libraries/components/liveTvCategoryBrowser.scss
 
           install -m 0644 \
             overlay/src/apps/modern/features/libraries/components/GuideView.tsx \
-            jellyfin-web/src/apps/modern/features/libraries/components/GuideView.tsx
+            source/web/integration/src/apps/modern/features/libraries/components/GuideView.tsx
 
           install -m 0644 \
             overlay/src/apps/modern/features/libraries/hooks/api/useLiveTvCategoryGuideChannels.ts \
-            jellyfin-web/src/apps/modern/features/libraries/hooks/api/useLiveTvCategoryGuideChannels.ts
+            source/web/integration/src/apps/modern/features/libraries/hooks/api/useLiveTvCategoryGuideChannels.ts
 
           install -m 0644 \
             overlay/src/apps/modern/features/libraries/utils/liveTvCategoryLabel.ts \
-            jellyfin-web/src/apps/modern/features/libraries/utils/liveTvCategoryLabel.ts
+            source/web/integration/src/apps/modern/features/libraries/utils/liveTvCategoryLabel.ts
 
+      - name: Apply custom Programmes hierarchy to upstream v0.9.0.1
+        run: python3 scripts/patch_programmes_v6.py source/web/integration
+
+      - name: Apply custom upstream v0.9.0.1 integration to Jellyfin Web 12.4
+        shell: bash
+        run: |
+          set -euo pipefail
+          JELLYFIN_WEB_SOURCE="$GITHUB_WORKSPACE/jellyfin-web" \
+            bash source/scripts/prepare-jellyfin-web.sh
+
+      - name: Add modern Guide styling
+        run: |
           install -m 0644 \
             overlay/src/components/guide/category-modern.scss \
             jellyfin-web/src/components/guide/category-modern.scss
-
-      - name: Apply custom Programmes hierarchy to upstream v0.9.0.1
-        run: python3 scripts/patch_programmes_v6.py jellyfin-web
 
       - name: Apply category-filtered native Guide support
         run: python3 scripts/patch_guide.py jellyfin-web
@@ -135,6 +137,9 @@ jobs:
         run: |
           npm ci
           npm run build:production
+
+      - name: Stamp pinned Jellyfin Web build identity
+        run: node source/scripts/web-build-identity.mjs stamp jellyfin-web jellyfin-web/dist
 
       - name: Build and test upstream v0.9.0.1 server plugin
         shell: bash
