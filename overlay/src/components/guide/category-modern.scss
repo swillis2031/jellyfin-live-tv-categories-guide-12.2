@@ -84,13 +84,37 @@
 .tvguide.modernCategoryGuide .guideChannelNumber {
     position: relative;
     z-index: 3;
-    max-width: 28%;
-    padding-left: 12px;
+    max-width: 38px;
+    padding-left: 10px;
     font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-    font-size: 0.88em;
+    font-size: 0.82em;
     font-weight: 700;
     color: var(--modern-guide-accent);
     opacity: 0.9;
+}
+
+/* Subtle faded channel name injected between number and logo */
+.tvguide.modernCategoryGuide .bcChannelHeaderLabel {
+    position: absolute;
+    left: 42px;
+    right: min(calc(38% + 12px), 90px);
+    top: 50%;
+    transform: translateY(-50%);
+    z-index: 1;
+    pointer-events: none;
+
+    font-size: 0.66rem;
+    font-weight: 500;
+    line-height: 1.15;
+    letter-spacing: 0.01em;
+    color: rgba(238, 244, 251, 0.44);
+    text-align: left;
+
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    text-overflow: ellipsis;
 }
 
 .tvguide.modernCategoryGuide .guideChannelImage {
@@ -100,10 +124,11 @@
     opacity: 1 !important;
 
     left: auto !important;
-    right: 10px !important;
+    right: 8px !important;
     top: 8px !important;
     bottom: 8px !important;
-    width: 66% !important;
+    width: 78px !important;
+    max-width: 38% !important;
     height: auto !important;
 
     z-index: 2 !important;
@@ -212,7 +237,7 @@
     color: #8da4be;
 }
 
-/* Docked Bottom Inspector Bar (replaces floating overlapping tooltip) */
+/* Docked Bottom Inspector Bar */
 .modernGuideTooltip.modernGuideInspector {
     position: fixed;
     left: 250px;
@@ -274,6 +299,10 @@
 @media (max-width: 768px) {
     .modernGuideTooltip.modernGuideInspector {
         left: 0;
+    }
+
+    .tvguide.modernCategoryGuide .bcChannelHeaderLabel {
+        display: none;
     }
 }
 

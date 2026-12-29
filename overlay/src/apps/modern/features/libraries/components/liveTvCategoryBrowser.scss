@@ -313,9 +313,9 @@
 .bcLiveTicker {
     display: flex;
     align-items: center;
-    gap: 10px;
-    padding: 8px 14px;
-    background: linear-gradient(90deg, rgba(0, 230, 118, 0.08) 0%, var(--bc-surface) 30%, var(--bc-surface) 100%);
+    gap: 9px;
+    padding: 7px 14px;
+    background: linear-gradient(90deg, rgba(0, 230, 118, 0.08) 0%, var(--bc-surface) 28%, var(--bc-surface) 100%);
     border-bottom: 1px solid var(--bc-border);
     flex-shrink: 0;
 }
@@ -350,14 +350,43 @@
     50% { opacity: 0.45; transform: scale(0.85); }
 }
 
+.bcTickerScope {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px;
+    border-radius: 999px;
+    background: var(--bc-bg);
+    border: 1px solid var(--bc-border);
+    flex-shrink: 0;
+    gap: 2px;
+}
+
+.bcTickerScopeBtn {
+    padding: 3px 8px !important;
+    border-radius: 999px !important;
+    font-size: 0.66rem !important;
+    font-weight: 700 !important;
+    color: var(--bc-text-muted) !important;
+    white-space: nowrap;
+    transition: background-color 130ms ease, color 130ms ease;
+}
+
+.bcTickerScopeBtn.is-active {
+    background: var(--bc-accent-soft) !important;
+    color: var(--bc-accent) !important;
+}
+
 .bcTickerTrack {
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: 7px;
     overflow-x: auto;
     flex: 1 1 auto;
     min-width: 0;
+    padding-right: 18px;
     scrollbar-width: none;
+    mask-image: linear-gradient(to right, #000 0%, #000 94%, transparent 100%);
+    -webkit-mask-image: linear-gradient(to right, #000 0%, #000 94%, transparent 100%);
 }
 
 .bcTickerTrack::-webkit-scrollbar {
@@ -367,8 +396,8 @@
 .bcTickerPill {
     display: inline-flex !important;
     align-items: center;
-    gap: 7px;
-    padding: 5px 10px !important;
+    gap: 6px;
+    padding: 4px 10px !important;
     border-radius: 999px !important;
     border: 1px solid var(--bc-border) !important;
     background: var(--bc-surface-2) !important;
@@ -384,26 +413,50 @@
     transform: translateY(-1px);
 }
 
+.bcTickerNum {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 0.66rem;
+    font-weight: 700;
+    color: var(--bc-text-muted);
+}
+
 .bcTickerChan {
     font-size: 0.7rem;
     font-weight: 750;
     color: var(--bc-accent);
-}
-
-.bcTickerProg {
-    font-size: 0.75rem;
-    font-weight: 550;
-    max-width: 220px;
+    max-width: 145px;
     overflow: hidden;
     text-overflow: ellipsis;
 }
 
+.bcTickerProg {
+    font-size: 0.74rem;
+    font-weight: 550;
+    max-width: 205px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.bcTickerEmpty {
+    font-size: 0.74rem;
+    color: var(--bc-text-muted);
+    white-space: nowrap;
+}
+
+.bcTickerRight {
+    flex: 0 0 auto;
+    padding-left: 6px;
+    border-left: 1px solid rgba(255, 255, 255, 0.08);
+}
+
 .bcTickerToggle {
-    padding: 4px 8px !important;
+    padding: 4px 9px !important;
     border-radius: 6px !important;
     font-size: 0.7rem !important;
+    font-weight: 600 !important;
     color: var(--bc-text-muted) !important;
     border: 1px solid transparent !important;
+    white-space: nowrap;
     flex-shrink: 0;
 }
 
@@ -486,6 +539,9 @@
 }
 
 .bcViewBtn {
+    display: inline-flex !important;
+    align-items: center;
+    gap: 5px;
     padding: 5px 11px !important;
     border-radius: 6px !important;
     font-size: 0.74rem !important;
@@ -497,6 +553,16 @@
 .bcViewBtn.is-active {
     background: var(--bc-accent) !important;
     color: #041018 !important;
+}
+
+.bcAutoBadge {
+    font-size: 0.58rem;
+    font-weight: 800;
+    letter-spacing: 0.06em;
+    padding: 1px 4px;
+    border-radius: 4px;
+    background: rgba(4, 16, 24, 0.22);
+    color: #041018;
 }
 
 /* Native EPG Host Container */
@@ -859,6 +925,10 @@
         border-right: 0;
         border-bottom: 1px solid var(--bc-border);
         max-height: 210px;
+    }
+
+    .bcTickerScope {
+        display: none;
     }
 
     .bcGridFilterInput {

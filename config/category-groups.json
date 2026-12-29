@@ -4,7 +4,40 @@
     "remember_open_state": true,
     "show_uncategorised": true,
     "show_group_channel_counts": true,
-    "single_open": true
+    "single_open": true,
+    "grid_categories": [
+      "1.6-NFL/NBA/NHL"
+    ],
+    "auto_grid": {
+      "enabled": true,
+      "min_coverage_ratio": 0.33,
+      "min_channels": 2
+    },
+    "live_ticker": {
+      "enabled": true,
+      "default_scope": "pinned",
+      "include_jellyfin_favourites": true,
+      "pinned_channel_numbers": [],
+      "pinned_channel_names": [
+        "Sky Sports",
+        "TNT Sports",
+        "Box Office"
+      ],
+      "ignore_title_patterns": [
+        "to be announced",
+        "tba",
+        "tbc",
+        "this is tnt sports",
+        "this is sky sports",
+        "off air",
+        "no information",
+        "sign off",
+        "please check back",
+        "channel off"
+      ],
+      "dedupe_by_title": true,
+      "max_items": 10
+    }
   },
   "groups": [
     {

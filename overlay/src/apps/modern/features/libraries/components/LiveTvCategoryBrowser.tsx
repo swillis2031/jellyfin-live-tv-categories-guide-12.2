@@ -70,10 +70,19 @@ const normalise = (value: string) => value.trim().toLocaleLowerCase();
 
 export const getDefaultViewForCategory = (categoryName?: string | null): LiveTvDefaultViewMode => {
     if (!categoryName) return 'epg';
-    const target = normalise(categoryName);
+    const rawTarget = normalise(categoryName);
+    const labelTarget = normalise(getLiveTvCategoryLabel(categoryName));
+
+    const gridOverrides = liveTvCategoryGroupConfig.settings.grid_categories ?? [];
+    if (gridOverrides.some(entry => {
+        const candidate = normalise(entry);
+        return candidate === rawTarget || candidate === labelTarget;
+    })) {
+        return 'grid';
+    }
 
     for (const group of liveTvCategoryGroupConfig.groups) {
-        if (group.categories.some(name => normalise(name) === target)) {
+        if (group.categories.some(name => normalise(name) === rawTarget)) {
             return group.defaultView ?? 'epg';
         }
     }
